@@ -1,4 +1,4 @@
-from agent_autopsy import DEMO_TRACE, analyze
+from agent_autopsy import DEMO_TRACE, analyze, load_trace
 
 
 def titles(report):
@@ -39,3 +39,24 @@ def test_empty_trace_does_not_crash():
     report = analyze([])
     assert report.events == 0
     assert report.score == 100
+
+
+def test_token_blowup_flagged():
+    events = [
+        {"type": "llm", "name": "planner", "tokens": 500},
+        {"type": "llm", "name": "planner", "tokens": 900},
+        {"type": "llm", "name": "planner", "tokens": 1600},
+        {"type": "llm", "name": "planner", "tokens": 2800},
+        {"type": "final", "name": "answer"},
+    ]
+    assert "Token blowup" in titles(analyze(events))
+
+
+def test_load_trace_names_the_bad_line(tmp_path):
+    trace = tmp_path / "trace.jsonl"
+    trace.write_text('{"type": "llm"}\nnot json\n', encoding="utf-8")
+    try:
+        load_trace(str(trace))
+        assert False, "expected ValueError"
+    except ValueError as err:
+        assert ":2:" in str(err)
