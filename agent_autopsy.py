@@ -158,10 +158,15 @@ DEMO_TRACE = [
 def load_trace(path):
     events = []
     with open(path, encoding="utf-8") as fh:
-        for line in fh:
+        for number, line in enumerate(fh, start=1):
             line = line.strip()
-            if line:
+            if not line:
+                continue
+            try:
                 events.append(json.loads(line))
+            except json.JSONDecodeError as err:
+                raise ValueError(
+                    f"{path}:{number}: not valid JSON ({err.msg})") from err
     return events
 
 
