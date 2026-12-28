@@ -115,7 +115,22 @@ def analyze(events):
                 f"LLM context grew every step, {llm_tokens[0]} to {llm_tokens[-1]} tokens. "
                 "Summarize or prune tool results before they eat the budget."))
 
-    # 7. No final answer: the run just stopped.
+    # 7. Tool thrashing: one tool called over and over with different
+    # arguments. Not a loop exactly, more like guessing. The agent is
+    # searching without a plan, and every guess costs time and tokens.
+    by_tool = {}
+    for e in tools:
+        by_tool.setdefault(e.get("name", "?"), []).append(_args_key(e))
+    for name, arg_keys in by_tool.items():
+        if len(arg_keys) >= 5 and len(set(arg_keys)) >= 4:
+            report.findings.append(Finding(
+                "medium", "Tool thrashing",
+                f"{name} was called {len(arg_keys)} times with "
+                f"{len(set(arg_keys))} different argument sets. It looks "
+                "like guessing, not searching. Give the agent a plan, a "
+                "better first query, or a cap on calls per tool."))
+
+    # 8. No final answer: the run just stopped.
     if events and not any(e.get("type") == "final" for e in events):
         report.findings.append(Finding(
             "medium", "No final answer",
