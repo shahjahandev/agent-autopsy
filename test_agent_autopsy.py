@@ -60,3 +60,21 @@ def test_load_trace_names_the_bad_line(tmp_path):
         assert False, "expected ValueError"
     except ValueError as err:
         assert ":2:" in str(err)
+
+
+def test_tool_thrashing_flagged():
+    events = [
+        {"type": "tool", "name": "search_docs", "args": {"q": q}, "status": "ok"}
+        for q in ["refund", "refunds", "refund policy", "money back", "chargeback"]
+    ] + [{"type": "final", "name": "answer"}]
+    assert "Tool thrashing" in titles(analyze(events))
+
+
+def test_identical_calls_are_a_loop_not_thrashing():
+    events = [
+        {"type": "tool", "name": "search_docs", "args": {"q": "refund"}, "status": "ok"}
+        for _ in range(5)
+    ] + [{"type": "final", "name": "answer"}]
+    found = titles(analyze(events))
+    assert "Tool-call loop" in found
+    assert "Tool thrashing" not in found
