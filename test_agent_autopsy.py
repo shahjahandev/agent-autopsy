@@ -78,3 +78,29 @@ def test_identical_calls_are_a_loop_not_thrashing():
     found = titles(analyze(events))
     assert "Tool-call loop" in found
     assert "Tool thrashing" not in found
+
+
+def test_empty_final_answer_flagged():
+    events = [
+        {"type": "llm", "name": "planner", "tokens": 500},
+        {"type": "final", "name": "answer", "text": "   "},
+    ]
+    assert "Empty final answer" in titles(analyze(events))
+
+
+def test_real_final_answer_not_flagged():
+    events = [
+        {"type": "llm", "name": "planner", "tokens": 500},
+        {"type": "final", "name": "answer", "text": "Your refund is on its way."},
+    ]
+    assert "Empty final answer" not in titles(analyze(events))
+
+
+def test_final_without_recorded_text_not_flagged():
+    # Older traces may not store the answer text at all. Missing
+    # data is not the same thing as an empty reply.
+    events = [
+        {"type": "llm", "name": "planner", "tokens": 500},
+        {"type": "final", "name": "answer"},
+    ]
+    assert "Empty final answer" not in titles(analyze(events))
