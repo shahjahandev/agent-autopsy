@@ -131,11 +131,26 @@ def analyze(events):
                 "better first query, or a cap on calls per tool."))
 
     # 8. No final answer: the run just stopped.
-    if events and not any(e.get("type") == "final" for e in events):
+    finals = [e for e in events if e.get("type") == "final"]
+    if events and not finals:
         report.findings.append(Finding(
             "medium", "No final answer",
             "The trace ends without a final event. The user probably got silence, "
             "a timeout, or a half-finished reply."))
+
+    # 9. Empty final answer: a final event exists, but the text the
+    # user was meant to read is blank. Only judged when the trace
+    # actually records the answer text, so older traces without a
+    # text field do not get flagged for missing data.
+    answer_fields = ("text", "output", "answer", "content")
+    recorded = [str(e[field]) for e in finals for field in answer_fields
+                if field in e and e[field] is not None]
+    if recorded and not any(value.strip() for value in recorded):
+        report.findings.append(Finding(
+            "medium", "Empty final answer",
+            "The run finished, but the final answer text is empty. "
+            "Check for a swallowed generation error or a reply that "
+            "was built and then dropped before sending."))
 
     order = {"high": 0, "medium": 1, "low": 2}
     report.findings.sort(key=lambda f: order[f.severity])
