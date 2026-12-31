@@ -104,3 +104,20 @@ def test_final_without_recorded_text_not_flagged():
         {"type": "final", "name": "answer"},
     ]
     assert "Empty final answer" not in titles(analyze(events))
+
+
+def test_work_after_final_answer_flagged():
+    events = [
+        {"type": "llm", "name": "planner", "tokens": 500},
+        {"type": "final", "name": "answer", "text": "Done."},
+        {"type": "tool", "name": "search_docs", "args": {"q": "extra"}},
+    ]
+    assert "Work after final answer" in titles(analyze(events))
+
+
+def test_final_answer_last_is_not_flagged():
+    events = [
+        {"type": "tool", "name": "search_docs", "args": {"q": "refund"}},
+        {"type": "final", "name": "answer", "text": "Done."},
+    ]
+    assert "Work after final answer" not in titles(analyze(events))
