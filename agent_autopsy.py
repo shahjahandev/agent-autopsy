@@ -152,6 +152,18 @@ def analyze(events):
             "Check for a swallowed generation error or a reply that "
             "was built and then dropped before sending."))
 
+# 10. Work after the final answer: events recorded after the
+    # final event mean the agent kept running (and spending) after
+    # it had already replied, or the trace was stitched together
+    # from two runs. Either way it is worth a look.
+    final_positions = [i for i, e in enumerate(events) if e.get("type") == "final"]
+    if final_positions and final_positions[0] < len(events) - 1:
+        trailing = len(events) - 1 - final_positions[0]
+        report.findings.append(Finding(
+            "low", "Work after final answer",
+            f"{trailing} event(s) came after the final answer. The run "
+            "kept going after replying, or two traces got mixed together."))
+
     order = {"high": 0, "medium": 1, "low": 2}
     report.findings.sort(key=lambda f: order[f.severity])
     return report
