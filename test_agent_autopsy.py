@@ -121,3 +121,27 @@ def test_final_answer_last_is_not_flagged():
         {"type": "final", "name": "answer", "text": "Done."},
     ]
     assert "Work after final answer" not in titles(analyze(events))
+
+
+def test_error_streak_across_tools_flagged():
+    events = [
+        {"type": "tool", "name": "search_docs", "args": {}, "status": "error"},
+        {"type": "llm", "name": "planner", "tokens": 900},
+        {"type": "tool", "name": "get_ticket", "args": {}, "status": "error"},
+        {"type": "llm", "name": "planner", "tokens": 1100},
+        {"type": "tool", "name": "send_email", "args": {}, "status": "error"},
+        {"type": "final", "name": "answer", "text": "Sorry, that failed."},
+    ]
+    assert "Error streak" in titles(analyze(events))
+
+
+def test_success_breaks_error_streak():
+    events = [
+        {"type": "tool", "name": "search_docs", "args": {}, "status": "error"},
+        {"type": "tool", "name": "search_docs", "args": {}, "status": "error"},
+        {"type": "tool", "name": "get_ticket", "args": {}, "status": "ok"},
+        {"type": "tool", "name": "send_email", "args": {}, "status": "error"},
+        {"type": "tool", "name": "send_email", "args": {}, "status": "error"},
+        {"type": "final", "name": "answer", "text": "Done."},
+    ]
+    assert "Error streak" not in titles(analyze(events))
