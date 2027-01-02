@@ -130,7 +130,27 @@ def analyze(events):
                 "like guessing, not searching. Give the agent a plan, a "
                 "better first query, or a cap on calls per tool."))
 
-    # 8. No final answer: the run just stopped.
+    # 8. Error streak: several failures in a row with no success in
+    # between. One error is noise, a streak means the agent kept
+    # pushing on a broken path instead of changing approach.
+    streak = longest = 0
+    for e in events:
+        if e.get("status") == "error" or e.get("type") == "error":
+            streak += 1
+            longest = max(longest, streak)
+        elif e.get("type") == "tool":
+            # A successful tool call breaks the streak. LLM steps in
+            # between do not, thinking about a failure is not the
+            # same as recovering from it.
+            streak = 0
+    if longest >= 3:
+        report.findings.append(Finding(
+            "medium", "Error streak",
+            f"{longest} errors in a row with no successful step in "
+            "between. The agent needed a different approach, or a "
+            "stop, not another try."))
+
+    # 9. No final answer: the run just stopped.
     finals = [e for e in events if e.get("type") == "final"]
     if events and not finals:
         report.findings.append(Finding(
@@ -138,7 +158,7 @@ def analyze(events):
             "The trace ends without a final event. The user probably got silence, "
             "a timeout, or a half-finished reply."))
 
-    # 9. Empty final answer: a final event exists, but the text the
+    # 10. Empty final answer: a final event exists, but the text the
     # user was meant to read is blank. Only judged when the trace
     # actually records the answer text, so older traces without a
     # text field do not get flagged for missing data.
@@ -152,7 +172,7 @@ def analyze(events):
             "Check for a swallowed generation error or a reply that "
             "was built and then dropped before sending."))
 
-# 10. Work after the final answer: events recorded after the
+    # 11. Work after the final answer: events recorded after the
     # final event mean the agent kept running (and spending) after
     # it had already replied, or the trace was stitched together
     # from two runs. Either way it is worth a look.
